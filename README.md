@@ -6,7 +6,7 @@ Stratifying cardiac patients by bleeding and thrombotic risk to enable earlier c
 
 Uses PCA, logistic regression, and a linear probability model to quantify how clinical biomarkers and lifestyle factors contribute to cardiovascular disease risk, based on a 70,000-patient dataset from Kaggle.
 
-Main findings so far: systolic BP and cholesterol are the strongest risk factors; physical activity is protective; both models get ~72% accuracy with AUC ~0.78.
+Main findings so far: systolic BP and cholesterol are the strongest positive risk factors; physical activity is associated with lower risk; both models get ~72% accuracy with AUC ~0.78.
 
 ## Data
 
@@ -40,4 +40,4 @@ PCA on standardized features to visualize CVD vs non-CVD separation. Logistic re
 
 ## Context
 
-Part of an ongoing project on cardiovascular patient risk stratification under Prof. Wenrui Hao at Penn State. Currently using this public dataset for development; future work will use richer clinical data (e.g., MIMIC-IV) with coagulation indicators, cardiac enzymes, and renal function markers.
+Part of an ongoing project on cardiovascular patient risk stratification under Prof. Wenrui Hao at Penn State. Currently using this public dataset for development; future work will use real clinical data with more detailed biomarkers.
