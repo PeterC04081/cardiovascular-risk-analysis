@@ -1,0 +1,15 @@
+# Data files (download from Kaggle)
+data/cardio_train.csv
+data/cardio_clean.csv
+data/odds_ratio_results.csv
+data/risk_coefficients.csv
+data/cardio_with_predictions_*.csv
+
+# R
+.Rhistory
+.Rproj.user
+*.Rproj
+
+# OS
+.DS_Store
+Thumbs.db
