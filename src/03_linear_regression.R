@@ -1,38 +1,21 @@
-# ==========================================================
-# 03_linear_regression.R - PCA + Linear Regression Risk Analysis
-# Prerequisite: Run 01_data_cleaning.R first to generate cardio_clean.csv
-# Goal: Quantify each biomarker's contribution to CVD risk
-#       using linear probability model coefficients
-# ==========================================================
+# 03_linear_regression.R
+# PCA + linear probability model on cleaned CVD data
+# Run 01_data_cleaning.R first
 
-# == Part 1: Load Data and Packages ==
-
-library(factoextra)   # PCA visualization
+library(factoextra)
 library(ggplot2)
 
 cardio <- read.csv("data/cardio_clean.csv")
 
-# Select features for analysis
-features <- cardio[, c("age_years",    # Age (years)
-                       "gender_num",   # Sex (0=Female, 1=Male)
-                       "ap_hi",        # Systolic BP (mmHg)
-                       "ap_lo",        # Diastolic BP (mmHg)
-                       "cholesterol",  # Cholesterol level (1/2/3)
-                       "gluc",         # Glucose level (1/2/3)
-                       "bmi",          # Body mass index
-                       "smoke",        # Smoking (0/1)
-                       "alco",         # Alcohol (0/1)
-                       "active")]      # Physical activity (0/1)
-
+features <- cardio[, c("age_years", "gender_num", "ap_hi", "ap_lo",
+                       "cholesterol", "gluc", "bmi", "smoke", "alco", "active")]
 features_scaled <- scale(features)
 
 
-# == Part 2: PCA Visualization ==
-
+# PCA
 pca_result <- prcomp(features_scaled)
 summary(pca_result)
 
-# --- 2.1 PCA scatter plot colored by CVD status ---
 pca_df <- data.frame(PC1 = pca_result$x[,1],
                      PC2 = pca_result$x[,2],
                      cardio = as.factor(cardio$cardio))
@@ -46,41 +29,31 @@ ggplot(pca_df, aes(x = PC1, y = PC2, color = cardio)) +
        y = paste0("PC2 (", round(summary(pca_result)$importance[2,2]*100, 1), "%)")) +
   theme_minimal()
 
-# --- 2.2 PCA variable contribution plot ---
 fviz_pca_var(pca_result, col.var = "contrib",
              gradient.cols = c("blue", "yellow", "red"),
              repel = TRUE) +
   labs(title = "PCA Variable Contributions")
 
 
-# == Part 3: Linear Probability Model ==
-# A linear regression on a binary outcome (linear probability model).
-# Coefficients are directly interpretable as changes in probability:
-#   coef = 0.05 means a 1-unit increase raises CVD probability by 5 percentage points.
-
-# --- 3.1 Fit model ---
+# linear probability model
+# coefficients = change in P(CVD) per unit increase
 model <- lm(cardio ~ age_years + gender_num + ap_hi + ap_lo +
               cholesterol + gluc + bmi + smoke + alco + active,
             data = cardio)
 
-cat("\n====================================\n")
-cat("Linear Regression Results\n")
-cat("====================================\n")
+cat("\nLinear Regression Results\n")
 summary(model)
 
-# --- 3.1.1 Multicollinearity check (VIF) ---
+# VIF check
 if (!require(car)) install.packages("car")
 library(car)
 
-cat("\n====================================\n")
-cat("Variance Inflation Factor (VIF)\n")
-cat("====================================\n")
+cat("\nVIF\n")
 vif_values <- vif(model)
 print(vif_values)
-cat("\nVIF < 5: low collinearity | VIF 5-10: moderate | VIF > 10: severe\n")
 
 
-# --- 3.2 Coefficient table ---
+# coefficient table + 95% CI
 coefs <- summary(model)$coefficients
 ci <- confint(model)
 
@@ -91,20 +64,14 @@ risk_table <- data.frame(
   CI_Upper = round(ci[, 2], 6),
   P_Value = round(coefs[, 4], 6)
 )
-risk_table <- risk_table[-1, ]  # Remove intercept
+risk_table <- risk_table[-1, ]
 
-cat("\n====================================\n")
-cat("Risk Contribution per Biomarker (Regression Coefficients)\n")
-cat("====================================\n")
-cat("Coefficient > 0 = increases risk, < 0 = decreases risk\n")
-cat("Interpretation: per 1-unit increase, CVD probability changes by this amount\n\n")
+cat("\nCoefficient Table\n")
 print(risk_table, row.names = FALSE)
 
 
-# --- 3.3 Risk interpretation per biomarker ---
-cat("\n====================================\n")
-cat("Biomarker Risk Interpretation\n")
-cat("====================================\n")
+# per-variable interpretation
+cat("\nBiomarker Risk Interpretation\n")
 for (i in 1:nrow(risk_table)) {
   var_name <- risk_table$Variable[i]
   coef_val <- risk_table$Coefficient[i]
@@ -125,26 +92,20 @@ for (i in 1:nrow(risk_table)) {
 }
 cat("\n*** p<0.001  ** p<0.01  * p<0.05  n.s.=not significant\n")
 
-# --- Clinical examples ---
-cat("\n====================================\n")
-cat("Clinical Examples\n")
-cat("====================================\n")
+# clinical examples
 ap_hi_coef <- risk_table$Coefficient[risk_table$Variable == "ap_hi"]
 chol_coef <- risk_table$Coefficient[risk_table$Variable == "cholesterol"]
 age_coef <- risk_table$Coefficient[risk_table$Variable == "age_years"]
 active_coef <- risk_table$Coefficient[risk_table$Variable == "active"]
 
-cat(sprintf("- Systolic BP 120 -> 150 (+30 mmHg): risk increases by %.1f pp\n",
-            ap_hi_coef * 30 * 100))
-cat(sprintf("- Cholesterol normal(1) -> high(3) (+2 levels): risk increases by %.1f pp\n",
-            chol_coef * 2 * 100))
-cat(sprintf("- Age 40 -> 60 (+20 years): risk increases by %.1f pp\n",
-            age_coef * 20 * 100))
-cat(sprintf("- Becoming physically active (0 -> 1): risk decreases by %.1f pp\n",
-            abs(active_coef) * 100))
+cat("\nClinical examples:\n")
+cat(sprintf("- Systolic BP 120 -> 150 (+30 mmHg): risk +%.1f pp\n", ap_hi_coef * 30 * 100))
+cat(sprintf("- Cholesterol 1 -> 3 (+2 levels): risk +%.1f pp\n", chol_coef * 2 * 100))
+cat(sprintf("- Age 40 -> 60 (+20 years): risk +%.1f pp\n", age_coef * 20 * 100))
+cat(sprintf("- Becoming active (0 -> 1): risk %.1f pp\n", active_coef * 100))
 
 
-# --- 3.4 Forest plot of coefficients ---
+# forest plot
 ggplot(risk_table, aes(x = Coefficient, y = reorder(Variable, Coefficient))) +
   geom_point(size = 3, color = "darkblue") +
   geom_errorbarh(aes(xmin = CI_Lower, xmax = CI_Upper),
@@ -158,15 +119,11 @@ ggplot(risk_table, aes(x = Coefficient, y = reorder(Variable, Coefficient))) +
   theme(plot.title = element_text(face = "bold"))
 
 
-# --- 3.5 Model evaluation ---
+# model evaluation
 cardio$predicted_risk <- predict(model)
 
-cat("\n====================================\n")
-cat("Predicted Risk Distribution\n")
-cat("====================================\n")
-cat("Min:", round(min(cardio$predicted_risk), 4), "\n")
-cat("Max:", round(max(cardio$predicted_risk), 4), "\n")
-cat("Mean:", round(mean(cardio$predicted_risk), 4), "\n")
+cat("\nPredicted risk range:", round(min(cardio$predicted_risk), 4),
+    "to", round(max(cardio$predicted_risk), 4), "\n")
 
 cardio$predicted_class <- ifelse(cardio$predicted_risk > 0.5, 1, 0)
 
@@ -186,11 +143,11 @@ cat("Specificity:", round(specificity * 100, 2), "%\n")
 r_squared <- summary(model)$r.squared
 adj_r_squared <- summary(model)$adj.r.squared
 cat("\nR-squared:", round(r_squared, 4),
-    "(model explains", round(r_squared * 100, 1), "% of variance)\n")
+    "(explains", round(r_squared * 100, 1), "% of variance)\n")
 cat("Adjusted R-squared:", round(adj_r_squared, 4), "\n")
 
 
-# --- 3.6 ROC Curve and AUC ---
+# ROC / AUC
 if (!require(pROC)) install.packages("pROC")
 library(pROC)
 
@@ -203,9 +160,7 @@ plot(roc_obj, main = paste0("ROC Curve (AUC = ", round(auc_value, 3), ")"),
 abline(a = 0, b = 1, lty = 2, col = "gray")
 
 
-# == Part 4: Save Results ==
+# save
 write.csv(risk_table, "data/risk_coefficients.csv", row.names = FALSE)
 write.csv(cardio, "data/cardio_with_predictions_linear.csv", row.names = FALSE)
-cat("\nResults saved:\n")
-cat("- data/risk_coefficients.csv\n")
-cat("- data/cardio_with_predictions_linear.csv\n")
+cat("\nSaved risk_coefficients.csv and cardio_with_predictions_linear.csv\n")
